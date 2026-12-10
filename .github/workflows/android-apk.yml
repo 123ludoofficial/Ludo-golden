@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout repository
@@ -26,46 +26,66 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK correctly
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools"
 
-      - name: Install required SDK packages
+      - name: Install SDK packages
         run: |
           sdkmanager --install \
             "platforms;android-35" \
             "build-tools;35.0.0"
-          sdkmanager --list_installed
 
-      - name: Extract uploaded project
+      - name: Extract project
         run: |
           mkdir -p source
           ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found in repository root"
-            exit 1
-          fi
+          test -n "$ZIP_FILE"
           unzip -q "$ZIP_FILE" -d source
-          test -f source/123-LUDO-Publishing-Starter/settings.gradle.kts
+          test -f source/123-LUDO-Publishing-Starter/app/build.gradle.kts
 
-      - name: Setup Gradle 8.9
+      - name: Fix Java and Kotlin targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("source/123-LUDO-Publishing-Starter/app/build.gradle.kts")
+          s = p.read_text()
+
+          if "compileOptions {" not in s:
+              s = s.replace(
+                  "android {",
+                  """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }""",
+                  1
+              )
+
+          p.write_text(s)
+          print(p.read_text())
+          PY
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Build Debug APK
+      - name: Build APK
         run: |
           gradle -p source/123-LUDO-Publishing-Starter \
             --no-daemon assembleDebug
 
-      - name: Check APK
+      - name: Verify APK
         run: |
-          APK="source/123-LUDO-Publishing-Starter/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          ls -lh "$APK"
+          test -s source/123-LUDO-Publishing-Starter/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload APK Artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: 123-LUDO-APK
