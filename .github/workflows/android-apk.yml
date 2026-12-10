@@ -1,3 +1,4 @@
+
 name: Build 123 LUDO APK
 
 on:
@@ -15,24 +16,25 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Find and extract ZIP
-        run: |
-          mkdir source
-          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
-          test -n "$ZIP_FILE"
-          unzip -q "$ZIP_FILE" -d source
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+          
+      - name: Extract project ZIP
+        run: |
+          mkdir source
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d source
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
